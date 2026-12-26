@@ -1,0 +1,62 @@
+[
+  {
+    "doc_id": "hyd-fee-2026-v2",
+    "campus_id": "hyd_main",
+    "title": "AY 2026-27 Semester Tuition & Late Fee Circular (Revised)",
+    "url": "https://portal.campus.edu/hyd_main/circulars/hyd-fee-2026-v2",
+    "department": "Finance & Accounts",
+    "effective_date": "2026-07-01",
+    "expiry_date": "2027-06-30",
+    "version": "2.0",
+    "is_active": true,
+    "content": "Semester tuition fees for AY 2026-27 are due by January 15, 2027 without penalty. Payments between January 16 and January 31, 2027 incur a late fee of INR 1,500. Pay online through the official fee portal using your student roll number."
+  },
+  {
+    "doc_id": "hyd-fee-2026-v1",
+    "campus_id": "hyd_main",
+    "title": "AY 2026-27 Semester Tuition Schedule (Initial Notice)",
+    "url": "https://portal.campus.edu/hyd_main/circulars/hyd-fee-2026-v1",
+    "department": "Finance & Accounts",
+    "effective_date": "2026-01-15",
+    "expiry_date": "2027-03-31",
+    "version": "1.0",
+    "is_active": true,
+    "content": "Initial notice: Semester tuition fees were listed with a January 10, 2027 deadline and a INR 2,000 late fee. NOTE: Conflicting/older version superseded by hyd-fee-2026-v2 (effective 2026-07-01)."
+  },
+  {
+    "doc_id": "hyd-hostel-2025-v1",
+    "campus_id": "hyd_main",
+    "title": "2025 Hostel Room Allocation & Curfew Circular",
+    "url": "https://portal.campus.edu/hyd_main/circulars/hyd-hostel-2025-v1",
+    "department": "Student Housing",
+    "effective_date": "2025-01-01",
+    "expiry_date": "2025-12-31",
+    "version": "1.0",
+    "is_active": true,
+    "content": "Hostel room allocation for 2025 closes on January 20, 2025. Mess charges are INR 4,200 per month. This circular expired on 2025-12-31 and must NOT be cited for current students."
+  },
+  {
+    "doc_id": "hyd-transport-2026-v1",
+    "campus_id": "hyd_main",
+    "title": "AY 2026-27 Campus Bus & Transport Pass Guidelines",
+    "url": "https://portal.campus.edu/hyd_main/circulars/hyd-transport-2026-v1",
+    "department": "Transport Office",
+    "effective_date": "2026-08-01",
+    "expiry_date": "2027-07-31",
+    "version": "1.0",
+    "is_active": true,
+    "content": "Students may apply for or renew semester bus passes via the Transport Portal. Route passes cost INR 8,500 per semester and pickup cards are issued within 3 working days at Gate 2 Helpdesk."
+  },
+  {
+    "doc_id": "vizag-fee-2026-v1",
+    "campus_id": "vizag_main",
+    "title": "Visakhapatnam Campus Tuition Payment Notice AY 2026-27",
+    "url": "https://portal.campus.edu/vizag_main/circulars/vizag-fee-2026-v1",
+    "department": "Finance & Accounts",
+    "effective_date": "2026-07-10",
+    "expiry_date": "2027-06-30",
+    "version": "1.0",
+    "is_active": true,
+    "content": "Visakhapatnam campus tuition is due by January 22, 2027. Contact the Vizag Finance Desk for NEFT challans."
+  }
+]

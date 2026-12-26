@@ -1,0 +1,58 @@
+{
+  "hyd_main": [
+    {
+      "doc_id": "hyd-portal-finance",
+      "title": "Hyderabad Campus Fee & Finance Portal",
+      "url": "https://portal.campus.edu/hyd_main/finance",
+      "department": "Finance & Accounts",
+      "effective_date": "2026-01-01",
+      "expiry_date": null,
+      "version": "static",
+      "is_active": true
+    },
+    {
+      "doc_id": "hyd-portal-transport",
+      "title": "Hyderabad Campus Transport & Bus Pass Portal",
+      "url": "https://portal.campus.edu/hyd_main/transport",
+      "department": "Transport Office",
+      "effective_date": "2026-01-01",
+      "expiry_date": null,
+      "version": "static",
+      "is_active": true
+    },
+    {
+      "doc_id": "hyd-portal-helpdesk",
+      "title": "Hyderabad Student Services Helpdesk",
+      "url": "https://portal.campus.edu/hyd_main/helpdesk",
+      "department": "Student Affairs",
+      "effective_date": "2026-01-01",
+      "expiry_date": null,
+      "version": "static",
+      "is_active": true
+    }
+  ],
+  "vizag_main": [
+    {
+      "doc_id": "vizag-portal-helpdesk",
+      "title": "Visakhapatnam Student Services Helpdesk",
+      "url": "https://portal.campus.edu/vizag_main/helpdesk",
+      "department": "Student Affairs",
+      "effective_date": "2026-01-01",
+      "expiry_date": null,
+      "version": "static",
+      "is_active": true
+    }
+  ],
+  "blr_main": [
+    {
+      "doc_id": "blr-portal-helpdesk",
+      "title": "Bengaluru Student Services Helpdesk",
+      "url": "https://portal.campus.edu/blr_main/helpdesk",
+      "department": "Student Affairs",
+      "effective_date": "2026-01-01",
+      "expiry_date": null,
+      "version": "static",
+      "is_active": true
+    }
+  ]
+}

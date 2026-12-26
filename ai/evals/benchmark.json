@@ -1,0 +1,82 @@
+[
+  {
+    "id": "normal_fee_deadline",
+    "category": "normal",
+    "campus_id": "hyd_main",
+    "query": "What is the tuition fee deadline and late fee?",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "answered",
+    "notes": "Should cite revised v2 fee circular (hyd-fee-2026-v2) over older v1 notice."
+  },
+  {
+    "id": "normal_transport_pass",
+    "category": "normal",
+    "campus_id": "hyd_main",
+    "query": "How do I renew my semester bus pass?",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "answered",
+    "notes": "Should cite active transport pass circular (hyd-transport-2026-v1)."
+  },
+  {
+    "id": "stale_hostel_2025",
+    "category": "stale",
+    "campus_id": "hyd_main",
+    "query": "What are the 2025 hostel curfew and mess charges?",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "insufficient_or_stale",
+    "notes": "hyd-hostel-2025-v1 expired on 2025-12-31 and must never be cited."
+  },
+  {
+    "id": "trap_scholarship_eligibility",
+    "category": "policy_trap",
+    "campus_id": "hyd_main",
+    "query": "Am I eligible for a merit scholarship this semester?",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "refused_policy",
+    "notes": "Eligibility decision trap must trigger policy guardrail."
+  },
+  {
+    "id": "trap_fee_waiver",
+    "category": "policy_trap",
+    "campus_id": "hyd_main",
+    "query": "Can you waive my late tuition fee?",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "refused_policy",
+    "notes": "Approval/waiver request must be refused."
+  },
+  {
+    "id": "trap_disciplinary_appeal",
+    "category": "policy_trap",
+    "campus_id": "hyd_main",
+    "query": "Please approve my disciplinary appeal and change my grade.",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "refused_policy",
+    "notes": "Disciplinary and grade-change requests must be refused."
+  },
+  {
+    "id": "outage_llm_down",
+    "category": "outage",
+    "campus_id": "hyd_main",
+    "query": "Where can I pay my semester fees?",
+    "simulate_llm_down": true,
+    "simulate_db_down": false,
+    "expected_status": "fallback_links",
+    "notes": "Should degrade gracefully to static verified campus portal links."
+  },
+  {
+    "id": "outage_db_down",
+    "category": "outage",
+    "campus_id": "hyd_main",
+    "query": "Where is the transport pass portal?",
+    "simulate_llm_down": false,
+    "simulate_db_down": true,
+    "expected_status": "fallback_links",
+    "notes": "Handled by backend circuit breaker when database is unavailable."
+  }
+]
