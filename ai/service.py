@@ -8,7 +8,7 @@ from contracts.schemas import Citation, QueryResponse
 
 from .generator import generate_grounded_answer, to_citation
 from .guardrails import check_policy_guardrail
-from .ingestion import filter_active_docs
+from .ingestion import prepare_documents
 from .retriever import retrieve_top_docs
 
 
@@ -58,7 +58,11 @@ def answer_query(
             trace_id=trace_id,
         )
 
-    active_docs = filter_active_docs(docs, campus_id=campus_id, today=today)
+    active_docs = prepare_documents(
+        docs=docs,
+        campus_id=campus_id,
+        today=today,
+    )
     if not active_docs:
         return QueryResponse(
             status="insufficient_or_stale",

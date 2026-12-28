@@ -8,6 +8,7 @@
     "effective_date": "2026-07-01",
     "expiry_date": "2027-06-30",
     "version": "2.0",
+    "supersedes": ["hyd-fee-2026-v1"],
     "is_active": true,
     "content": "Semester tuition fees for AY 2026-27 are due by January 15, 2027 without penalty. Payments between January 16 and January 31, 2027 incur a late fee of INR 1,500. Pay online through the official fee portal using your student roll number."
   },
