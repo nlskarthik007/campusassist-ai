@@ -9,7 +9,10 @@ from contracts.schemas import Citation, QueryResponse
 from .generator import generate_grounded_answer, to_citation
 from .guardrails import check_policy_guardrail
 from .ingestion import prepare_documents
-from .retriever import retrieve_top_docs
+from .retriever import (
+    retrieve_semantic_with_scores,
+    retrieve_top_docs,
+)
 
 
 def _resolve_fallback_citations(
@@ -94,7 +97,33 @@ def answer_query(
             trace_id=trace_id,
         )
 
-    top_docs = retrieve_top_docs(query=query, docs=active_docs, top_k=2)
+    # Check whether the question is relevant to the available documents.
+    relevance_results = retrieve_semantic_with_scores(
+        query=query,
+        docs=active_docs,
+        top_k=1,
+    )
+
+    if not relevance_results or relevance_results[0][1] < 0.40:
+        return QueryResponse(
+            status="insufficient_or_stale",
+            answer=(
+                "I could not find sufficiently relevant information in the "
+                "available campus documents. Please contact the relevant "
+                "campus department for assistance."
+            ),
+            citations=[],
+            cache_hit=False,
+            latency_ms=0.0,
+            trace_id=trace_id,
+        )
+
+    # Retrieve the final documents using hybrid search.
+    top_docs = retrieve_top_docs(
+        query=query,
+        docs=active_docs,
+        top_k=2,
+    )
     if not top_docs:
         return QueryResponse(
             status="insufficient_or_stale",

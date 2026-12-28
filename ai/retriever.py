@@ -117,12 +117,12 @@ def retrieve_bm25(
     return [item[3] for item in ranked_docs[:top_k]]
 
 
-def retrieve_semantic(
+def retrieve_semantic_with_scores(
     query: str,
     docs: list[dict[str, Any]],
     top_k: int = 2,
-) -> list[dict[str, Any]]:
-    """Retrieve documents using embeddings and FAISS."""
+) -> list[tuple[dict[str, Any], float]]:
+    """Retrieve documents and preserve their cosine similarity scores."""
 
     if not docs or top_k <= 0 or not query.strip():
         return []
@@ -145,7 +145,6 @@ def retrieve_semantic(
         dtype="float32",
     )
 
-    # Inner product of normalized vectors is cosine similarity.
     dimension = document_embeddings.shape[1]
 
     index = faiss.IndexFlatIP(dimension)
@@ -169,13 +168,31 @@ def retrieve_semantic(
 
     results = []
 
-    for idx in indices[0]:
+    for score, idx in zip(scores[0], indices[0]):
         if idx == -1:
             continue
 
-        results.append(docs[int(idx)])
+        results.append(
+            (docs[int(idx)], float(score))
+        )
 
     return results
+
+
+def retrieve_semantic(
+    query: str,
+    docs: list[dict[str, Any]],
+    top_k: int = 2,
+) -> list[dict[str, Any]]:
+    """Retrieve documents using semantic similarity."""
+
+    results = retrieve_semantic_with_scores(
+        query=query,
+        docs=docs,
+        top_k=top_k,
+    )
+
+    return [doc for doc, score in results]
 
 
 def retrieve_top_docs(
