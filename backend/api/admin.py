@@ -28,8 +28,8 @@ def list_docs(
     """List circulars, optionally filtered by `campus_id`."""
     if campus_id is not None:
         _validate_campus(campus_id)
-        return [doc for doc in data_store.docs if doc.get("campus_id") == campus_id]
-    return list(data_store.docs)
+        return data_store.get_docs(campus_id=campus_id)
+    return data_store.get_docs()
 
 
 @router.patch("/docs/{doc_id}")
@@ -37,22 +37,19 @@ def toggle_doc_status(doc_id: str, payload: DocToggleRequest) -> dict[str, Any]:
     """Toggle a circular's `is_active` flag and invalidate that campus's cache."""
     _validate_campus(payload.campus_id)
 
-    target_doc = next(
-        (
-            doc
-            for doc in data_store.docs
-            if doc.get("doc_id") == doc_id and doc.get("campus_id") == payload.campus_id
-        ),
-        None,
+    updated_doc = data_store.set_doc_active(
+        campus_id=payload.campus_id,
+        doc_id=doc_id,
+        is_active=payload.is_active,
     )
-    if target_doc is None:
+    if updated_doc is None:
         raise HTTPException(
             status_code=404,
             detail=f"Document '{doc_id}' not found for campus '{payload.campus_id}'",
         )
 
-    target_doc["is_active"] = payload.is_active
-    invalidated_count = response_cache.invalidate_campus(payload.campus_id)
+    cache_cleared = response_cache.invalidate_campus(payload.campus_id)
+    campus_version = response_cache.get_campus_version(payload.campus_id)
     trace_id = str(uuid4())
 
     audit_logger.log_event(
@@ -63,15 +60,19 @@ def toggle_doc_status(doc_id: str, payload: DocToggleRequest) -> dict[str, Any]:
         details={
             "doc_id": doc_id,
             "is_active": payload.is_active,
-            "invalidated_count": invalidated_count,
-            "campus_cache_version": response_cache.get_campus_version(payload.campus_id),
+            "cache_cleared": cache_cleared,
+            "invalidated_count": cache_cleared,
+            "campus_cache_version": campus_version,
         },
     )
 
     return {
-        "doc": dict(target_doc),
-        "cache_invalidated_count": invalidated_count,
-        "campus_cache_version": response_cache.get_campus_version(payload.campus_id),
+        "doc_id": doc_id,
+        "is_active": updated_doc["is_active"],
+        "cache_cleared": cache_cleared,
+        "doc": updated_doc,
+        "cache_invalidated_count": cache_cleared,
+        "campus_cache_version": campus_version,
         "trace_id": trace_id,
     }
 
@@ -79,8 +80,9 @@ def toggle_doc_status(doc_id: str, payload: DocToggleRequest) -> dict[str, Any]:
 @router.get("/audit")
 def list_audit_events(
     campus_id: Optional[str] = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=500),
 ) -> list[dict[str, Any]]:
-    """Return immutable audit log events, optionally filtered by `campus_id`."""
+    """Return immutable audit log events in chronological order (latest `limit`)."""
     if campus_id is not None:
         _validate_campus(campus_id)
-    return audit_logger.get_events(campus_id=campus_id)
+    return audit_logger.get_events(campus_id=campus_id, limit=limit)

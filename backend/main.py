@@ -1,10 +1,18 @@
 """FastAPI entry point for CampusAssist AI."""
 
+from typing import Any
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.api import admin, query
-from backend.config import settings
+from backend.config import data_store, settings
+from backend.core.audit import audit_logger
+from backend.core.cache import response_cache
+from backend.core.circuit_breaker import db_circuit_breaker, llm_circuit_breaker
+from backend.core.rate_limiter import rate_limiter
+
+APP_VERSION = "0.1.0"
 
 app = FastAPI(
     title="CampusAssist AI",
@@ -12,7 +20,7 @@ app = FastAPI(
         "Retrieval-grounded campus assistant with version-aware caching, "
         "policy guardrails, multi-campus isolation, and circuit-breaker link fallbacks."
     ),
-    version="0.1.0",
+    version=APP_VERSION,
 )
 
 app.add_middleware(
@@ -28,9 +36,31 @@ app.include_router(admin.router)
 
 
 @app.get("/health", tags=["health"])
-def health_check() -> dict[str, str]:
-    """Liveness probe."""
+def health_check() -> dict[str, Any]:
+    """Liveness and component readiness probe."""
+    llm_cb = llm_circuit_breaker.status()
+    db_cb = db_circuit_breaker.status()
+    overall_status = (
+        "degraded"
+        if llm_cb["state"] == "open" or db_cb["state"] == "open"
+        else "ok"
+    )
     return {
-        "status": "ok",
+        "status": overall_status,
         "default_campus_id": settings.default_campus_id,
+        "allowed_campuses": sorted(settings.allowed_campuses),
+        "components": {
+            "api": {
+                "status": "ok",
+                "version": APP_VERSION,
+            },
+            "docs_store": data_store.summary(),
+            "cache": response_cache.get_stats(),
+            "circuit_breaker": {
+                "llm": llm_cb,
+                "db": db_cb,
+            },
+            "audit_log": audit_logger.summary(),
+            "rate_limiter": rate_limiter.summary(),
+        },
     }
