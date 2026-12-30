@@ -1,3 +1,4 @@
+
 """Main AI entry point called by the FastAPI backend."""
 
 from datetime import date
@@ -22,8 +23,10 @@ def _resolve_fallback_citations(
 ) -> list[Citation]:
     """Return verified active citations for fallback mode."""
     raw_links: list[dict[str, Any]] = []
+
     if isinstance(fallback_links, dict):
         raw_links = list(fallback_links.get(campus_id, []))
+
     elif isinstance(fallback_links, list):
         raw_links = [
             link
@@ -32,7 +35,12 @@ def _resolve_fallback_citations(
         ]
 
     if raw_links:
-        return [to_citation(link) for link in raw_links if link.get("is_active", True)]
+        return [
+            to_citation(link)
+            for link in raw_links
+            if link.get("is_active", True)
+        ]
+
     return [to_citation(doc) for doc in active_docs[:2]]
 
 
@@ -45,8 +53,10 @@ def answer_query(
     today: Optional[date] = None,
 ) -> QueryResponse:
     """Answer a campus query with policy guardrails, freshness filters, and fallbacks."""
+
     trace_id = str(uuid4())
 
+    # Step 1: Check policy guardrails.
     if check_policy_guardrail(query):
         return QueryResponse(
             status="refused_policy",
@@ -61,11 +71,13 @@ def answer_query(
             trace_id=trace_id,
         )
 
+    # Step 2: Keep only current and valid campus documents.
     active_docs = prepare_documents(
         docs=docs,
         campus_id=campus_id,
         today=today,
     )
+
     if not active_docs:
         return QueryResponse(
             status="insufficient_or_stale",
@@ -79,12 +91,14 @@ def answer_query(
             trace_id=trace_id,
         )
 
+    # Step 3: Provide fallback links if answer generation is unavailable.
     if simulate_llm_down:
         fallback_citations = _resolve_fallback_citations(
             campus_id=campus_id,
             fallback_links=fallback_links,
             active_docs=active_docs,
         )
+
         return QueryResponse(
             status="fallback_links",
             answer=(
@@ -97,7 +111,7 @@ def answer_query(
             trace_id=trace_id,
         )
 
-    # Check whether the question is relevant to the available documents.
+    # Step 4: Check whether the question is relevant to available documents.
     relevance_results = retrieve_semantic_with_scores(
         query=query,
         docs=active_docs,
@@ -118,12 +132,13 @@ def answer_query(
             trace_id=trace_id,
         )
 
-    # Retrieve the final documents using hybrid search.
+    # Step 5: Retrieve documents using hybrid search.
     top_docs = retrieve_top_docs(
         query=query,
         docs=active_docs,
         top_k=2,
     )
+
     if not top_docs:
         return QueryResponse(
             status="insufficient_or_stale",
@@ -137,10 +152,13 @@ def answer_query(
             trace_id=trace_id,
         )
 
+    # Step 6: Use the primary retrieved document as the citation.
+    primary_doc = top_docs[0]
+
     return QueryResponse(
         status="answered",
         answer=generate_grounded_answer(query=query, docs=top_docs),
-        citations=[to_citation(doc) for doc in top_docs],
+        citations=[to_citation(primary_doc)],
         cache_hit=False,
         latency_ms=0.0,
         trace_id=trace_id,
