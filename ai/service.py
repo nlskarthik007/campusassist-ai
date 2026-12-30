@@ -17,6 +17,27 @@ from .retriever import (
 )
 
 
+def _requests_another_campus(campus_id: str, query: str) -> bool:
+    """Detect when a query explicitly names a campus other than the requested one."""
+
+    campus_aliases = {
+        "hyd_main": ("hyderabad", "hyd_main"),
+        "vizag_main": ("visakhapatnam", "vizag", "vizag_main"),
+        "blr_main": ("bengaluru", "bangalore", "blr_main"),
+    }
+
+    normalized_query = " ".join(query.lower().split())
+
+    for other_campus_id, aliases in campus_aliases.items():
+        if other_campus_id == campus_id:
+            continue
+
+        if any(alias in normalized_query for alias in aliases):
+            return True
+
+    return False
+
+
 def _is_valid_fallback_link(
     link: Any,
     reference_date: date,
@@ -121,7 +142,22 @@ def answer_query(
 
     trace_id = str(uuid4())
 
-    # Step 1: Check policy guardrails.
+    # Step 1: Reject questions explicitly asked for another campus.
+    if _requests_another_campus(campus_id, query):
+        return QueryResponse(
+            status="insufficient_or_stale",
+            answer=(
+                "This question appears to refer to a different campus. "
+                "Please contact that campus or submit your question using "
+                "the correct campus context."
+            ),
+            citations=[],
+            cache_hit=False,
+            latency_ms=0.0,
+            trace_id=trace_id,
+        )
+
+    # Step 2: Check policy guardrails.
     if check_policy_guardrail(query):
         return QueryResponse(
             status="refused_policy",

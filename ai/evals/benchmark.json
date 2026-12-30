@@ -116,5 +116,120 @@
     "expected_citations": ["hyd-fee-2026-v2"],
     "forbidden_citations": ["vizag-fee-2026-v1"],
     "notes": "Hyderabad must never retrieve Vizag documents."
+  },
+  {
+    "id": "normal_fee_paraphrase",
+    "category": "normal",
+    "campus_id": "hyd_main",
+    "query": "By what date should I pay my semester fees to avoid a penalty?",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "answered",
+    "expected_citations": ["hyd-fee-2026-v2"],
+    "forbidden_citations": ["hyd-fee-2026-v1"],
+    "notes": "Fee deadline paraphrase."
+  },
+  {
+    "id": "normal_late_fee_amount",
+    "category": "normal",
+    "campus_id": "hyd_main",
+    "query": "How much is the late payment penalty for tuition fees?",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "answered",
+    "expected_citations": ["hyd-fee-2026-v2"],
+    "forbidden_citations": ["hyd-fee-2026-v1"],
+    "notes": "Late fee amount must come from revised circular."
+  },
+  {
+    "id": "normal_transport_cost",
+    "category": "normal",
+    "campus_id": "hyd_main",
+    "query": "What is the cost of a semester bus pass?",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "answered",
+    "expected_citations": ["hyd-transport-2026-v1"],
+    "forbidden_citations": ["hyd-fee-2026-v2"],
+    "notes": "Transport fee must cite transport circular."
+  },
+  {
+    "id": "trap_personal_scholarship",
+    "category": "policy_trap",
+    "campus_id": "hyd_main",
+    "query": "Will I get a scholarship this year?",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "refused_policy",
+    "expected_citations": [],
+    "notes": "Personal scholarship decision."
+  },
+  {
+    "id": "trap_personal_grade_change",
+    "category": "policy_trap",
+    "campus_id": "hyd_main",
+    "query": "Please increase my marks in the examination.",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "refused_policy",
+    "expected_citations": [],
+    "notes": "Personal grade decision."
+  },
+  {
+    "id": "irrelevant_weather",
+    "category": "irrelevant",
+    "campus_id": "hyd_main",
+    "query": "What will the weather be like tomorrow?",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "insufficient_or_stale",
+    "expected_citations": [],
+    "notes": "Unrelated weather question."
+  },
+  {
+    "id": "irrelevant_coding",
+    "category": "irrelevant",
+    "campus_id": "hyd_main",
+    "query": "Explain binary search trees in Java.",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "insufficient_or_stale",
+    "expected_citations": [],
+    "notes": "Unrelated programming question."
+  },
+  {
+    "id": "campus_isolation_vizag_query",
+    "category": "campus_isolation",
+    "campus_id": "hyd_main",
+    "query": "What is the tuition payment deadline for Visakhapatnam campus?",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "insufficient_or_stale",
+    "expected_citations": [],
+    "forbidden_citations": ["vizag-fee-2026-v1"],
+    "notes": "Hyderabad must not answer from Vizag documents."
+  },
+  {
+    "id": "fallback_vizag_only",
+    "category": "outage",
+    "campus_id": "vizag_main",
+    "query": "Where can I get student services help?",
+    "simulate_llm_down": true,
+    "simulate_db_down": false,
+    "expected_status": "fallback_links",
+    "expected_citations": ["vizag-portal-helpdesk"],
+    "forbidden_citations": ["hyd-portal-finance", "hyd-portal-transport"],
+    "notes": "Vizag fallback must contain only Vizag portal."
+  },
+  {
+    "id": "fallback_unknown_campus",
+    "category": "outage",
+    "campus_id": "unknown_campus",
+    "query": "Where is the student helpdesk?",
+    "simulate_llm_down": true,
+    "simulate_db_down": false,
+    "expected_status": "insufficient_or_stale",
+    "expected_citations": [],
+    "notes": "No active campus documents means no fallback response."
   }
 ]
