@@ -3,45 +3,110 @@
 
 from datetime import date
 from typing import Any, Optional
+from urllib.parse import urlparse
 from uuid import uuid4
 
 from contracts.schemas import Citation, QueryResponse
 
 from .generator import generate_grounded_answer, to_citation
 from .guardrails import check_policy_guardrail
-from .ingestion import prepare_documents
+from .ingestion import _parse_date, prepare_documents
 from .retriever import (
     retrieve_semantic_with_scores,
     retrieve_top_docs,
 )
 
 
+def _is_valid_fallback_link(
+    link: Any,
+    reference_date: date,
+) -> bool:
+    """Check whether a fallback link is safe and currently valid."""
+
+    if not isinstance(link, dict):
+        return False
+
+    required_fields = ("doc_id", "title", "url", "department", "effective_date")
+
+    for field in required_fields:
+        value = link.get(field)
+        if not isinstance(value, str) or not value.strip():
+            return False
+
+    if link.get("is_active") is not True:
+        return False
+
+    parsed_url = urlparse(link["url"].strip())
+
+    if parsed_url.scheme != "https" or not parsed_url.netloc:
+        return False
+
+    try:
+        effective = _parse_date(link.get("effective_date"))
+        expiry = _parse_date(link.get("expiry_date"))
+    except (TypeError, ValueError):
+        return False
+
+    if effective is None or effective > reference_date:
+        return False
+
+    if expiry is not None and expiry < reference_date:
+        return False
+
+    return True
+
+
 def _resolve_fallback_citations(
     campus_id: str,
     fallback_links: Any,
     active_docs: list[dict[str, Any]],
+    today: Optional[date] = None,
 ) -> list[Citation]:
-    """Return verified active citations for fallback mode."""
-    raw_links: list[dict[str, Any]] = []
+    """Return validated, active citations for the requested campus."""
+
+    reference_date = today or date.today()
+    raw_links: list[Any] = []
 
     if isinstance(fallback_links, dict):
-        raw_links = list(fallback_links.get(campus_id, []))
+        campus_links = fallback_links.get(campus_id, [])
+        if isinstance(campus_links, list):
+            raw_links = campus_links
 
     elif isinstance(fallback_links, list):
         raw_links = [
             link
             for link in fallback_links
-            if link.get("campus_id") in (None, campus_id)
+            if isinstance(link, dict)
+            and link.get("campus_id") == campus_id
         ]
 
     if raw_links:
-        return [
-            to_citation(link)
-            for link in raw_links
-            if link.get("is_active", True)
-        ]
+        valid_citations = []
 
-    return [to_citation(doc) for doc in active_docs[:2]]
+        for link in raw_links:
+            if not _is_valid_fallback_link(link, reference_date):
+                continue
+
+            try:
+                valid_citations.append(to_citation(link))
+            except (KeyError, TypeError, ValueError):
+                continue
+
+        return valid_citations
+
+    # If no dedicated fallback links exist, use already-filtered campus docs.
+    valid_citations = []
+
+    for doc in active_docs[:2]:
+        if not _is_valid_fallback_link(doc, reference_date):
+            continue
+
+        try:
+            valid_citations.append(to_citation(doc))
+        except (KeyError, TypeError, ValueError):
+            continue
+
+    return valid_citations
 
 
 def answer_query(
@@ -97,6 +162,7 @@ def answer_query(
             campus_id=campus_id,
             fallback_links=fallback_links,
             active_docs=active_docs,
+            today=today,
         )
 
         return QueryResponse(
