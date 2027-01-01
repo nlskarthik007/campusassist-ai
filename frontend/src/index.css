@@ -1,0 +1,187 @@
+@import "@fontsource/hanken-grotesk/400.css";
+@import "@fontsource/hanken-grotesk/500.css";
+@import "@fontsource/hanken-grotesk/600.css";
+@import "@fontsource/hanken-grotesk/700.css";
+@import "@fontsource/figtree/400.css";
+@import "@fontsource/figtree/500.css";
+@import "@fontsource/figtree/600.css";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource/jetbrains-mono/600.css";
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #ebe8e1;
+  --color-canvas-soft: #f5f2ec;
+  --color-paper: #fbfaf7;
+  --color-espresso: #1a1614;
+  --color-chocolate: #261f1b;
+  --color-bronze: #b87c4b;
+  --color-copper: #cf8a55;
+  --color-jade: #2e7d5b;
+  --color-acid: #c3dd1f;
+  --color-plum: #3b2638;
+  --color-lilac: #b59fd6;
+}
+
+:root {
+  color-scheme: light;
+  --ca-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='90' height='90' filter='url(%23n)'/%3E%3C/svg%3E");
+
+  /* Signal Matrix Board inspired 4-stop organic painted meshes */
+  --mesh-campus-hero:
+    radial-gradient(760px 560px at -6% -8%, rgba(126, 165, 191, 0.92) 0%, rgba(126, 165, 191, 0.5) 36%, rgba(126, 165, 191, 0.08) 66%, rgba(126, 165, 191, 0) 80%),
+    radial-gradient(680px 520px at 96% 4%, rgba(219, 138, 78, 0.88) 0%, rgba(219, 138, 78, 0.44) 38%, rgba(219, 138, 78, 0.08) 68%, rgba(219, 138, 78, 0) 82%),
+    radial-gradient(700px 540px at 104% 112%, rgba(122, 68, 86, 0.82) 0%, rgba(122, 68, 86, 0.36) 44%, rgba(122, 68, 86, 0) 78%),
+    #2f2723;
+
+  --mesh-warm-sand:
+    radial-gradient(640px 500px at 4% -4%, rgba(231, 200, 155, 0.92) 0%, rgba(231, 200, 155, 0.44) 42%, rgba(231, 200, 155, 0) 76%),
+    radial-gradient(640px 520px at 106% 100%, rgba(196, 190, 62, 0.65) 0%, rgba(196, 190, 62, 0.24) 42%, rgba(196, 190, 62, 0) 76%),
+    radial-gradient(600px 480px at -6% 106%, rgba(111, 146, 108, 0.72) 0%, rgba(111, 146, 108, 0.2) 44%, rgba(111, 146, 108, 0) 76%),
+    #8d7e65;
+
+  --mesh-plum-dusk:
+    radial-gradient(680px 520px at 8% -6%, rgba(145, 110, 165, 0.82) 0%, rgba(145, 110, 165, 0.34) 42%, rgba(145, 110, 165, 0) 76%),
+    radial-gradient(640px 520px at 102% 104%, rgba(207, 138, 85, 0.72) 0%, rgba(207, 138, 85, 0.26) 44%, rgba(207, 138, 85, 0) 76%),
+    #2d222c;
+
+  --mesh-rose-pulse:
+    radial-gradient(280px 230px at 50% 50%, rgba(244, 148, 132, 0.92) 0%, rgba(209, 98, 92, 0.74) 34%, rgba(154, 58, 72, 0.35) 60%, rgba(110, 38, 52, 0) 84%),
+    radial-gradient(260px 200px at 8% -4%, rgba(255, 221, 208, 0.28), rgba(255, 221, 208, 0) 72%),
+    #8b3f4f;
+
+  --mesh-jade-calm:
+    radial-gradient(680px 500px at 4% 104%, rgba(112, 166, 128, 0.78) 0%, rgba(112, 166, 128, 0.32) 42%, rgba(112, 166, 128, 0) 76%),
+    radial-gradient(640px 480px at 100% 0%, rgba(212, 198, 118, 0.56) 0%, rgba(212, 198, 118, 0.2) 44%, rgba(212, 198, 118, 0) 76%),
+    #25372e;
+
+  --mesh-slate-fallback:
+    radial-gradient(700px 520px at 6% -6%, rgba(108, 148, 196, 0.86) 0%, rgba(108, 148, 196, 0.38) 42%, rgba(108, 148, 196, 0) 78%),
+    radial-gradient(640px 480px at 104% 106%, rgba(86, 118, 158, 0.74) 0%, rgba(86, 118, 158, 0.26) 44%, rgba(86, 118, 158, 0) 78%),
+    #1f2c3f;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--color-canvas);
+    color: var(--color-espresso);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--color-copper);
+    outline-offset: 2px;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-serif-accent {
+  font-family: var(--font-serif);
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+}
+
+/* Fine fractal grain overlay — sits under content (z-index: 1 vs z-index: 2) */
+.surface-grain::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background-image: var(--ca-grain);
+  background-size: 90px 90px;
+  mix-blend-mode: soft-light;
+  opacity: 0.45;
+}
+
+/* Subtle dot-matrix background texture */
+.dot-matrix-bg {
+  background-image: radial-gradient(rgba(28, 24, 21, 0.1) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.dot-matrix-bg-dark {
+  background-image: radial-gradient(rgba(244, 236, 224, 0.085) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* Custom animations */
+@keyframes orbit-pop {
+  0% {
+    transform: scaleY(0);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: translate(-50%, -50%) scale(0.75);
+    opacity: 0.5;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.6);
+    opacity: 0;
+  }
+}
+
+/* Refined scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(99, 90, 82, 0.3);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(99, 90, 82, 0.5);
+}
+
+.dark-scroll::-webkit-scrollbar-thumb {
+  background: rgba(244, 236, 224, 0.18);
+}
+
+.dark-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(244, 236, 224, 0.32);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
