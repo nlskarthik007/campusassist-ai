@@ -1,0 +1,235 @@
+CampusAssist AI - Integration & Testing Issues Report
+=====================================================
+Date: 2027-01-01
+Tested Stack:
+  - AI branch:       feat/ai-retrieval (e141451)
+  - Backend branch:  feat/backend-resilience (698d10b, merged AI + frontend)
+  - Frontend branch: feat/frontend-ui (f1478d3)
+  - Model:           sentence-transformers/all-MiniLM-L6-v2 + FAISS + BM25 RRF
+  - Runtime:         Windows, Python 3.11.9 (.venv), Node v22.24.0
+
+Summary of Baseline Test Results
+--------------------------------
+  - Frontend typecheck + build:     PASS (dist built in 6.72s)
+  - AI standalone tests (8 files):  PASS (8/8 exit code 0)
+  - AI eval benchmark (run_eval):   PASS (19/19 cases, 57/57 checks, 1 skipped DB outage)
+  - Backend resilience pytest:      20/21 initially -> 21/21 after citation-count test update
+  - Live E2E (Vite proxy -> API):   All checks passed EXCEPT Issue #4 below (disabled doc false positive)
+  - Load test (500 req, 25 workers): 0 HTTP errors, valid 500-event audit chain, 63.4 RPS,
+                                     BUT circuit breaker opened due to cold start (Issue #5)
+
+========================================================================
+1. MISSING DEPENDENCIES IN ai/requirements.txt (HIGH)
+========================================================================
+File: ai/requirements.txt
+Problem:
+  ai/requirements.txt only lists:
+    pydantic>=2.0,<3.0
+    rank-bm25>=0.2.2
+
+  However, ai/retriever.py directly imports:
+    - faiss (faiss-cpu)
+    - numpy
+    - sentence_transformers (which also requires torch)
+
+  A fresh environment installing only backend/requirements.txt and
+  ai/requirements.txt fails at import time.
+
+Recommended Fix:
+  Add these to ai/requirements.txt:
+    numpy>=1.24.0
+    faiss-cpu>=1.7.4
+    sentence-transformers>=2.2.0
+  (On CPU-only machines, install torch from https://download.pytorch.org/whl/cpu
+  before sentence-transformers to avoid downloading large CUDA wheels.)
+
+Status in feat/backend-resilience (local, uncommitted):
+  Updated ai/requirements.txt and installed CPU packages into .venv.
+
+========================================================================
+2. NO THREAD LOCK & NO MODEL WARMUP IN ai/retriever.py (HIGH)
+========================================================================
+File: ai/retriever.py
+Problem:
+  - _get_model() checks `if _model is None:` with no threading.Lock.
+    Under concurrent backend requests (e.g., 10-25 workers), multiple threads
+    can race to download/load SentenceTransformer("all-MiniLM-L6-v2")
+    simultaneously.
+  - Because the model is lazy-loaded on the very first query, cold start
+    exceeds backend/config.py's llm_timeout_seconds = 2.5s and causes the
+    backend circuit breaker to time out (query_llm_timeout -> fallback_links).
+
+Recommended Fix:
+  - Guard _get_model() with a module-level threading.Lock (double-checked locking).
+  - Expose a public warmup_retriever() helper and call it in FastAPI's lifespan
+    startup hook (backend/main.py) before accepting traffic.
+
+Status in feat/backend-resilience (local, uncommitted):
+  Fixed in ai/retriever.py and wired into backend/main.py lifespan hook.
+  With warmup active, live uncached latency was 145.8 ms (first query),
+  42.7 ms (semantic paraphrase), and 0.185 ms (cache hit).
+
+========================================================================
+3. REDUNDANT DOCUMENT RE-ENCODING ON EVERY QUERY (MEDIUM)
+========================================================================
+File: ai/retriever.py & ai/service.py
+Problem:
+  answer_query() calls:
+    1) retrieve_semantic_with_scores(query, active_docs, top_k=1)
+    2) retrieve_top_docs(query, active_docs, top_k=2) -> retrieve_semantic(...)
+
+  Without caching, every single document in active_docs is re-encoded by
+  all-MiniLM-L6-v2 TWICE per uncached student query, adding unnecessary CPU
+  load and latency under concurrency.
+
+Recommended Fix:
+  - Cache normalized float32 embeddings per document text in a thread-safe
+    dict inside ai/retriever.py (only re-encode new/modified document texts).
+  - Optionally reuse semantic scores/ranking from step 1 inside answer_query()
+    instead of calling model.encode([query]) twice.
+
+Status in feat/backend-resilience (local, uncommitted):
+  Added thread-safe document embedding cache in ai/retriever.py.
+  Query encoding is still executed twice per answer_query call.
+
+========================================================================
+4. RELEVANCE THRESHOLD TOO LOW WHEN A DOC IS DISABLED (HIGH - AI ACCURACY)
+========================================================================
+File: ai/service.py (line 223: `relevance_results[0][1] < 0.40`)
+Problem:
+  When an admin disables hyd-transport-2026-v1 via
+  PATCH /api/v1/admin/docs/hyd-transport-2026-v1 {"campus_id": "hyd_main", "is_active": false}
+  and a student asks:
+    "How do I renew my semester bus pass?"
+  the backend STILL returns status="answered" citing hyd-fee-2026-v2
+  (the tuition fee circular!) instead of returning "insufficient_or_stale".
+
+Measured Cosine Similarities (all-MiniLM-L6-v2):
+  With ONLY hyd-fee-2026-v2 active (transport disabled):
+    "How do I renew my semester bus pass?"                -> 0.402  (FALSE POSITIVE > 0.40)
+    "What are the 2025 hostel curfew and mess charges?"   -> 0.362  (correctly rejected)
+    "What is the exam timetable?"                         -> 0.313  (correctly rejected)
+    "What is the campus bus pass procedure?"              -> 0.268  (correctly rejected)
+    "How much does it cost to get a shuttle card ...?"    -> 0.197  (correctly rejected)
+    "Tell me about cricket scores"                        -> 0.040  (correctly rejected)
+    "What is the tuition fee deadline?"                   -> 0.687  (true positive)
+
+  With BOTH hyd-fee-2026-v2 and hyd-transport-2026-v1 active:
+    "How do I renew my semester bus pass?"                -> hyd-transport 0.720, hyd-fee 0.402
+    "What is the campus bus pass procedure?"              -> hyd-transport 0.663, hyd-fee 0.268
+    "How much does it cost to get a shuttle card ...?"    -> hyd-transport 0.429, hyd-fee 0.197
+    "What are the 2025 hostel curfew and mess charges?"   -> hyd-transport 0.371, hyd-fee 0.362
+
+  Across all 19 benchmark cases (ai/evals/benchmark.json):
+    - Every "answered" case scored:                  0.639 - 0.747
+    - Every non-cross-campus "insufficient_or_stale"
+      case scored:                                   0.005 - 0.371
+
+Recommended Fix:
+  - Raise the relevance threshold in ai/service.py from 0.40 to 0.45
+    (or 0.42 if you want to keep the low-overlap "shuttle card for commuting"
+    paraphrase at 0.429 passing).
+  - Add a regression test for disabled-document queries (e.g., disable
+    hyd-transport-2026-v1 and assert "How do I renew my semester bus pass?"
+    returns "insufficient_or_stale").
+  - Also consider verifying keyword/topic overlap or stronger threshold when
+    only 1 doc remains active.
+
+Status: OPEN (not changed yet — needs AI team decision on 0.42 vs 0.45).
+
+========================================================================
+5. COLD-START CIRCUIT BREAKER TRIP IN backend/tests/load_test.py (MEDIUM)
+========================================================================
+File: backend/tests/load_test.py
+Problem:
+  Running `python -m backend.tests.load_test` (500 requests, 25 workers):
+    Total requests   : 500 (25 workers)
+    Wall time        : 7.886s (63.4 RPS)
+    Errors           : 0
+    Cache hit ratio  : 99.0% (99/100 non-fallback)
+    Cached latency   : P50=204.86ms | P95=597.255ms | P99=625.886ms
+    Uncached latency : P50=148.283ms | P95=148.283ms | P99=148.283ms
+    Fallback latency : P50=213.253ms | P95=2615.695ms (n=400)
+    Audit chain valid: True (500 events)
+    LLM breaker state: open
+
+  load_test.py creates `TestClient(app)` without a `with` context manager,
+  so FastAPI's lifespan startup hook (model warmup) never executes. When 25
+  workers simultaneously hit uncached queries, cold-start model loading
+  exceeds the 2.5s timeout, opens the LLM circuit breaker, and serves
+  fallback_links for 400/500 requests.
+
+Recommended Fix:
+  - Wrap `TestClient(app)` in `with TestClient(app) as client:` inside load_test.py
+    so warmup completes before the concurrent burst begins.
+  - Re-run load_test.py and inspect CPU contention during concurrent model.encode()
+    calls (consider serializing or limiting concurrent PyTorch encode calls).
+
+Status: OPEN.
+
+========================================================================
+6. CITATION COUNT MISMATCH IN backend/tests/test_resilience.py (MEDIUM)
+========================================================================
+File: backend/tests/test_resilience.py (line 67)
+Problem:
+  After merging feat/ai-retrieval into feat/backend-resilience:
+    test_normal_query_and_cache_hit FAILED:
+      AssertionError: assert 1 == 2
+      (assert len(body1["citations"]) == 2)
+
+  Because ai/service.py intentionally returns only the single primary
+  citation ([to_citation(primary_doc)]) for precision.
+
+Recommended Fix:
+  Confirm whether 1 primary citation is the locked team expectation.
+  If yes, keep the updated assertion in backend/tests/test_resilience.py:
+    assert len(body1["citations"]) == 1
+    assert body1["citations"][0]["doc_id"] == "hyd-fee-2026-v2"
+
+Status in feat/backend-resilience (local, uncommitted):
+  Updated test_resilience.py; suite now passes 21/21.
+
+========================================================================
+7. CONTRACT TYPE NOTE: cache_cleared IN ADMIN PATCH RESPONSE (LOW)
+========================================================================
+Files: backend/api/admin.py & frontend/src/api/client.ts
+Problem:
+  PATCH /api/v1/admin/docs/{doc_id} returns `cache_cleared` as an integer
+  count (e.g., 0, 1, 6), whereas frontend/src/api/client.ts checks
+  `typeof raw.cache_cleared === "boolean"`.
+  It currently falls back gracefully to `cache_invalidated_count > 0`,
+  so functionality works, but `contract_source_field` reports
+  "cache_invalidated_count" instead of "cache_cleared".
+
+Recommended Fix:
+  Align the shared API contract documentation/types so backend and frontend
+  agree whether `cache_cleared` is a boolean or an integer count.
+
+Status: OPEN (non-breaking workaround already active in frontend).
+
+========================================================================
+8. VITE CACHE DIRECTORY UNTRACKED IN .gitignore (LOW)
+========================================================================
+File: .gitignore
+Problem:
+  Running/restarting Vite created `frontend/.vite/` which shows up as an
+  untracked directory in `git status` because `.vite/` is not listed in
+  .gitignore.
+
+Recommended Fix:
+  Add `.vite/` to `.gitignore`.
+
+Status: OPEN.
+
+========================================================================
+9. CHROME / HUGGINGFACE ENVIRONMENT NOTES (INFO)
+========================================================================
+- Automated browser E2E test could not connect to Chrome because remote
+  debugging was not enabled (DevToolsActivePort ENOENT). Enable via
+  chrome://inspect/#remote-debugging to run automated UI checks.
+- HuggingFace Hub logs unauthenticated rate-limit warnings and Windows
+  symlink warnings when loading all-MiniLM-L6-v2. Harmless locally; can
+  silence symlink warning via HF_HUB_DISABLE_SYMLINKS_WARNING=1 or pre-cache
+  the model in deployment images.
+- Note on fallback_links.json: vizag_main and blr_main each currently have
+  only 1 fallback link (hyd_main has 3). Frontend README already documents this.
