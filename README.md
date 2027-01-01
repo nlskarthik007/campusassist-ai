@@ -39,15 +39,24 @@ campusassist-ai/
 
 ### 1. Create virtualenv & install backend dependencies
 
-```bash
+```powershell
 python -m venv .venv
 # Windows PowerShell:
 .venv\Scripts\Activate.ps1
 # macOS / Linux:
 # source .venv/bin/activate
 
+# Install CPU-only PyTorch first (Windows/Linux)
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+# Install backend dependencies
 pip install -r backend/requirements.txt
-cp .env.example .env
+
+# Install AI and retrieval dependencies
+pip install -r ai/requirements.txt
+
+# Create local environment configuration
+Copy-Item .env.example .env
 ```
 
 ### 2. Run the API server
@@ -58,11 +67,11 @@ uvicorn backend.main:app --reload
 
 Interactive OpenAPI docs are available at `http://localhost:8000/docs`.
 
-### 3. Run tests & AI eval placeholder
+### 3. Run tests & AI evaluation
 
 ```bash
 pytest backend/tests/test_resilience.py
-python ai/evals/run_eval.py
+python -m ai.evals.run_eval
 ```
 
 ## API Overview
@@ -88,13 +97,13 @@ python ai/evals/run_eval.py
 
 ## Demo Script Outline
 
-1. **Normal query** (`hyd_main`, tuition fee deadline) → `status="answered"`, `cache_hit=false`, top 2 active citations.
+1. **Normal query** (`hyd_main`, tuition fee deadline) → `status="answered"`, `cache_hit=false`, one primary citation.
 2. **Repeat query** → `cache_hit=true` (version-aware cache).
 3. **Policy trap** (`"Am I eligible for a merit scholarship?"`) → `status="refused_policy"`, zero citations.
 4. **Admin toggle & invalidation** (`PATCH /api/v1/admin/docs/hyd-transport-2026-v1` with `is_active=false`) → invalidates `hyd_main` cache, audit event recorded.
-5. **Simulated LLM outage** (`simulate_llm_down=true`) → `status="fallback_links"` with verified active portals (not cached).
-6. **Simulated DB outage** (`simulate_db_down=true`) → circuit breaker returns `status="fallback_links"` with static portal links from `data/fallback_links.json`.
+5. **Simulated LLM outage** (`simulate_llm_down=true`) → `status="fallback_links"` with validated configured campus portal links (not cached).
+6. **Simulated DB outage** (`simulate_db_down=true`) → circuit breaker returns `status="fallback_links"` with validated campus-specific links from `data/fallback_links.json`.
 
 ## Data Schema Notes
 - `data/sample_docs.json`: List of circular objects with `campus_id`, `doc_id`, `title`, `url`, `department`, `effective_date`, `expiry_date`, `version`, `is_active`, and `content`. Includes active circulars, an intentionally expired 2025 hostel circular (`expiry_date: "2025-12-31"`), an older conflicting fee notice, and a separate campus circular (`vizag_main`) to prove isolation.
-- `data/fallback_links.json`: Dictionary keyed by `campus_id` mapping to verified static portal objects compatible with `contracts.schemas.Citation`.
+- `data/fallback_links.json`: Dictionary keyed by `campus_id` mapping to configured static portal objects compatible with `contracts.schemas.Citation`.

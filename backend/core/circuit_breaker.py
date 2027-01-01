@@ -1,9 +1,11 @@
-"""Circuit breaker and static verified portal fallback helper."""
+"""Circuit breaker and validated static portal fallback helper."""
 
+from datetime import date
 from typing import Any
 from uuid import uuid4
 
-from contracts.schemas import Citation, QueryResponse
+from ai.service import _resolve_fallback_citations
+from contracts.schemas import QueryResponse
 
 
 def build_db_fallback_response(
@@ -12,27 +14,20 @@ def build_db_fallback_response(
     trace_id: str | None = None,
     latency_ms: float = 0.0,
 ) -> QueryResponse:
-    """Return a `fallback_links` response when the document store/DB is down."""
-    raw_links = fallback_links.get(campus_id, [])
-    citations = [
-        Citation(
-            doc_id=link["doc_id"],
-            title=link["title"],
-            url=link["url"],
-            department=link["department"],
-            effective_date=link["effective_date"],
-            expiry_date=link.get("expiry_date"),
-            version=str(link.get("version", "static")),
-            is_active=bool(link.get("is_active", True)),
-        )
-        for link in raw_links
-        if link.get("is_active", True)
-    ]
+    """Return validated campus fallback links when the document store is down."""
+
+    citations = _resolve_fallback_citations(
+        campus_id=campus_id,
+        fallback_links=fallback_links,
+        active_docs=[],
+        today=date.today(),
+    )
+
     return QueryResponse(
         status="fallback_links",
         answer=(
             "The campus document database is temporarily unavailable. "
-            "Please use these verified official campus portal links instead."
+            "Please refer to the configured campus portal links below."
         ),
         citations=citations,
         cache_hit=False,

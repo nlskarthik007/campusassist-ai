@@ -36,7 +36,7 @@ def test_normal_query_and_cache_hit(client: TestClient) -> None:
     body1 = first.json()
     assert body1["status"] == "answered"
     assert body1["cache_hit"] is False
-    assert len(body1["citations"]) == 2
+    assert len(body1["citations"]) == 1
     assert all(c["doc_id"] != "hyd-hostel-2025-v1" for c in body1["citations"])
     assert all(c["doc_id"] != "vizag-fee-2026-v1" for c in body1["citations"])
 

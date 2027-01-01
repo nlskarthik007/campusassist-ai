@@ -1,7 +1,9 @@
 """Hybrid document retrieval using BM25, Sentence Transformers and FAISS."""
 
 import re
+from collections import OrderedDict
 from datetime import date
+from threading import Lock
 from typing import Any
 
 import faiss
@@ -9,8 +11,14 @@ import numpy as np
 from rank_bm25 import BM25Okapi
 from sentence_transformers import SentenceTransformer
 
-# Load the model only once, when semantic retrieval is first used.
-_model = None
+# Shared model instance, initialized safely across concurrent requests.
+_model: SentenceTransformer | None = None
+_model_lock = Lock()
+
+# Bounded, thread-safe cache of individual document embeddings.
+_embedding_cache: OrderedDict[str, np.ndarray] = OrderedDict()
+_embedding_cache_lock = Lock()
+EMBEDDING_CACHE_MAX_SIZE = 2048
 
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 
@@ -33,13 +41,27 @@ def _effective_date_key(doc: dict[str, Any]) -> date:
 
 
 def _get_model() -> SentenceTransformer:
-    """Load and reuse the embedding model."""
+    """Load and reuse the embedding model safely."""
     global _model
 
     if _model is None:
-        _model = SentenceTransformer(MODEL_NAME)
+        with _model_lock:
+            # Check again after acquiring the lock.
+            if _model is None:
+                _model = SentenceTransformer(MODEL_NAME)
 
     return _model
+
+
+def warmup_model() -> None:
+    """Load the model and run a small encoding during application startup."""
+    model = _get_model()
+
+    model.encode(
+        ["CampusAssist AI startup warmup"],
+        convert_to_numpy=True,
+        normalize_embeddings=True,
+    )
 
 
 def _document_text(doc: dict[str, Any]) -> str:
@@ -51,6 +73,63 @@ def _document_text(doc: dict[str, Any]) -> str:
             str(doc.get("content", "")),
         ]
     )
+
+
+def _get_document_embeddings(
+    document_texts: list[str],
+    model: SentenceTransformer,
+) -> np.ndarray:
+    """Return cached document embeddings and encode cache misses."""
+
+    if not document_texts:
+        return np.empty((0, 0), dtype="float32")
+
+    unique_texts = list(dict.fromkeys(document_texts))
+    missing_texts = []
+    embeddings_by_text: dict[str, np.ndarray] = {}
+
+    # Find cache misses while holding the cache lock.
+    with _embedding_cache_lock:
+        for text in unique_texts:
+            if text in _embedding_cache:
+                _embedding_cache.move_to_end(text)
+                embeddings_by_text[text] = _embedding_cache[text].copy()
+            else:
+                missing_texts.append(text)
+
+        # Encode missing documents while holding the lock.
+        # This prevents concurrent requests from encoding the
+        # same missing document at the same time.
+        if missing_texts:
+            encoded = model.encode(
+                missing_texts,
+                convert_to_numpy=True,
+                normalize_embeddings=True,
+            )
+
+            encoded = np.asarray(
+                encoded,
+                dtype="float32",
+            )
+
+            for text, embedding in zip(missing_texts, encoded):
+                cached_embedding = embedding.copy()
+                cached_embedding.setflags(write=False)
+
+                embeddings_by_text[text] = cached_embedding.copy()
+                _embedding_cache[text] = cached_embedding
+                _embedding_cache.move_to_end(text)
+
+                while len(_embedding_cache) > EMBEDDING_CACHE_MAX_SIZE:
+                    _embedding_cache.popitem(last=False)
+
+        # Return copies so callers cannot modify cached arrays.
+        embeddings = [
+            embeddings_by_text[text].copy()
+            for text in document_texts
+        ]
+
+    return np.asarray(embeddings, dtype="float32")
 
 
 def retrieve_bm25(
@@ -90,8 +169,6 @@ def retrieve_bm25(
     if not matching_indices:
         return []
 
-    # Preserve the ordering of matched documents even when BM25
-    # returns zero or negative scores for a small corpus.
     score_offset = max(
         0.0,
         -min(float(scores[i]) for i in matching_indices),
@@ -134,15 +211,9 @@ def retrieve_semantic_with_scores(
         for doc in docs
     ]
 
-    document_embeddings = model.encode(
-        document_texts,
-        convert_to_numpy=True,
-        normalize_embeddings=True,
-    )
-
-    document_embeddings = np.asarray(
-        document_embeddings,
-        dtype="float32",
+    document_embeddings = _get_document_embeddings(
+        document_texts=document_texts,
+        model=model,
     )
 
     dimension = document_embeddings.shape[1]
@@ -200,10 +271,13 @@ def retrieve_top_docs(
     docs: list[dict[str, Any]],
     top_k: int = 2,
     rrf_k: int = 60,
+    semantic_results: list[tuple[dict[str, Any], float]] | None = None,
 ) -> list[dict[str, Any]]:
     """
     Combine BM25 and semantic rankings using
     Reciprocal Rank Fusion (RRF).
+
+    Reuse precomputed semantic results when supplied.
     """
 
     if not docs or top_k <= 0:
@@ -215,17 +289,20 @@ def retrieve_top_docs(
         top_k=len(docs),
     )
 
-    semantic_results = retrieve_semantic(
-        query=query,
-        docs=docs,
-        top_k=len(docs),
-    )
+    if semantic_results is None:
+        semantic_ranked_docs = retrieve_semantic(
+            query=query,
+            docs=docs,
+            top_k=len(docs),
+        )
+    else:
+        semantic_ranked_docs = [
+            doc for doc, score in semantic_results
+        ]
 
-    # Each document receives a score based on its rank
-    # in both retrieval result lists.
     combined_scores = {}
 
-    for ranking in (bm25_results, semantic_results):
+    for ranking in (bm25_results, semantic_ranked_docs):
         for rank, doc in enumerate(ranking, start=1):
             doc_id = doc.get("doc_id")
 

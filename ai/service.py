@@ -217,7 +217,7 @@ def answer_query(
     relevance_results = retrieve_semantic_with_scores(
         query=query,
         docs=active_docs,
-        top_k=1,
+        top_k=len(active_docs),
     )
 
     if not relevance_results or relevance_results[0][1] < 0.40:
@@ -239,6 +239,7 @@ def answer_query(
         query=query,
         docs=active_docs,
         top_k=2,
+        semantic_results=relevance_results,
     )
 
     if not top_docs:
