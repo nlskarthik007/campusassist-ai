@@ -1,5 +1,8 @@
 """Resilience, guardrail, caching, isolation, and fallback tests for CampusAssist AI."""
 
+from collections.abc import Iterator
+from unittest.mock import patch
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -18,8 +21,15 @@ def reset_state() -> None:
 
 
 @pytest.fixture
-def client() -> TestClient:
-    return TestClient(app)
+def client() -> Iterator[TestClient]:
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def test_lifespan_warms_model() -> None:
+    with patch("backend.main.warmup_model") as warmup_model:
+        with TestClient(app):
+            warmup_model.assert_called_once_with()
 
 
 def test_health_check(client: TestClient) -> None:

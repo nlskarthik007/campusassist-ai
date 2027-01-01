@@ -220,7 +220,7 @@ def answer_query(
         top_k=len(active_docs),
     )
 
-    if not relevance_results or relevance_results[0][1] < 0.40:
+    if not relevance_results or relevance_results[0][1] < 0.42:
         return QueryResponse(
             status="insufficient_or_stale",
             answer=(

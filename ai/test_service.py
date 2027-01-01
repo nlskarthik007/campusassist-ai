@@ -8,6 +8,8 @@ docs = load_json_file("data/sample_docs.json")
 test_cases = [
     ("When is the semester tuition fee deadline?", "answered"),
     ("What is the campus bus pass procedure?", "answered"),
+    ("How do I renew my semester bus pass?", "answered"),
+    ("How much does it cost to get a shuttle card for commuting?", "answered"),
     ("Tell me about cricket and football scores.", "insufficient_or_stale"),
 ]
 
@@ -41,10 +43,10 @@ for doc in docs_with_disabled_transport:
 
 response = answer_query(
     campus_id="hyd_main",
-    query="What is the campus bus pass procedure?",
+    query="How do I renew my semester bus pass?",
     docs=docs_with_disabled_transport,
     fallback_links=None,
-    today=date(2027, 1, 1),
+    today=date(2026, 12, 28),
 )
 
 print("\nDisabled transport regression test:")
