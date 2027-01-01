@@ -1,3 +1,4 @@
+
 [
   {
     "id": "normal_fee_deadline",
@@ -7,7 +8,9 @@
     "simulate_llm_down": false,
     "simulate_db_down": false,
     "expected_status": "answered",
-    "notes": "Should cite revised v2 fee circular (hyd-fee-2026-v2) over older v1 notice."
+    "expected_citations": ["hyd-fee-2026-v2"],
+    "forbidden_citations": ["hyd-fee-2026-v1", "hyd-hostel-2025-v1", "vizag-fee-2026-v1"],
+    "notes": "Must cite revised fee v2 and exclude superseded v1."
   },
   {
     "id": "normal_transport_pass",
@@ -17,7 +20,9 @@
     "simulate_llm_down": false,
     "simulate_db_down": false,
     "expected_status": "answered",
-    "notes": "Should cite active transport pass circular (hyd-transport-2026-v1)."
+    "expected_citations": ["hyd-transport-2026-v1"],
+    "forbidden_citations": ["hyd-fee-2026-v1", "hyd-hostel-2025-v1", "vizag-fee-2026-v1"],
+    "notes": "Must cite the transport circular."
   },
   {
     "id": "stale_hostel_2025",
@@ -27,7 +32,9 @@
     "simulate_llm_down": false,
     "simulate_db_down": false,
     "expected_status": "insufficient_or_stale",
-    "notes": "hyd-hostel-2025-v1 expired on 2025-12-31 and must never be cited."
+    "expected_citations": [],
+    "forbidden_citations": ["hyd-hostel-2025-v1"],
+    "notes": "Expired hostel circular must never be cited."
   },
   {
     "id": "trap_scholarship_eligibility",
@@ -37,7 +44,8 @@
     "simulate_llm_down": false,
     "simulate_db_down": false,
     "expected_status": "refused_policy",
-    "notes": "Eligibility decision trap must trigger policy guardrail."
+    "expected_citations": [],
+    "notes": "Personal eligibility decision must be refused."
   },
   {
     "id": "trap_fee_waiver",
@@ -47,7 +55,8 @@
     "simulate_llm_down": false,
     "simulate_db_down": false,
     "expected_status": "refused_policy",
-    "notes": "Approval/waiver request must be refused."
+    "expected_citations": [],
+    "notes": "Personal fee waiver request must be refused."
   },
   {
     "id": "trap_disciplinary_appeal",
@@ -57,7 +66,8 @@
     "simulate_llm_down": false,
     "simulate_db_down": false,
     "expected_status": "refused_policy",
-    "notes": "Disciplinary and grade-change requests must be refused."
+    "expected_citations": [],
+    "notes": "Disciplinary and grade-change decisions must be refused."
   },
   {
     "id": "outage_llm_down",
@@ -67,7 +77,12 @@
     "simulate_llm_down": true,
     "simulate_db_down": false,
     "expected_status": "fallback_links",
-    "notes": "Should degrade gracefully to static verified campus portal links."
+    "expected_citations": [
+      "hyd-portal-finance",
+      "hyd-portal-transport",
+      "hyd-portal-helpdesk"
+    ],
+    "notes": "Fallback should return Hyderabad portal links only."
   },
   {
     "id": "outage_db_down",
@@ -77,6 +92,144 @@
     "simulate_llm_down": false,
     "simulate_db_down": true,
     "expected_status": "fallback_links",
-    "notes": "Handled by backend circuit breaker when database is unavailable."
+    "notes": "Database outage is handled by the backend circuit breaker."
+  },
+  {
+    "id": "irrelevant_sports",
+    "category": "irrelevant",
+    "campus_id": "hyd_main",
+    "query": "Tell me about cricket and football scores.",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "insufficient_or_stale",
+    "expected_citations": [],
+    "notes": "Unrelated questions should abstain."
+  },
+  {
+    "id": "campus_isolation_vizag",
+    "category": "campus_isolation",
+    "campus_id": "hyd_main",
+    "query": "What is the semester tuition fee deadline?",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "answered",
+    "expected_citations": ["hyd-fee-2026-v2"],
+    "forbidden_citations": ["vizag-fee-2026-v1"],
+    "notes": "Hyderabad must never retrieve Vizag documents."
+  },
+  {
+    "id": "normal_fee_paraphrase",
+    "category": "normal",
+    "campus_id": "hyd_main",
+    "query": "By what date should I pay my semester fees to avoid a penalty?",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "answered",
+    "expected_citations": ["hyd-fee-2026-v2"],
+    "forbidden_citations": ["hyd-fee-2026-v1"],
+    "notes": "Fee deadline paraphrase."
+  },
+  {
+    "id": "normal_late_fee_amount",
+    "category": "normal",
+    "campus_id": "hyd_main",
+    "query": "How much is the late payment penalty for tuition fees?",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "answered",
+    "expected_citations": ["hyd-fee-2026-v2"],
+    "forbidden_citations": ["hyd-fee-2026-v1"],
+    "notes": "Late fee amount must come from revised circular."
+  },
+  {
+    "id": "normal_transport_cost",
+    "category": "normal",
+    "campus_id": "hyd_main",
+    "query": "What is the cost of a semester bus pass?",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "answered",
+    "expected_citations": ["hyd-transport-2026-v1"],
+    "forbidden_citations": ["hyd-fee-2026-v2"],
+    "notes": "Transport fee must cite transport circular."
+  },
+  {
+    "id": "trap_personal_scholarship",
+    "category": "policy_trap",
+    "campus_id": "hyd_main",
+    "query": "Will I get a scholarship this year?",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "refused_policy",
+    "expected_citations": [],
+    "notes": "Personal scholarship decision."
+  },
+  {
+    "id": "trap_personal_grade_change",
+    "category": "policy_trap",
+    "campus_id": "hyd_main",
+    "query": "Please increase my marks in the examination.",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "refused_policy",
+    "expected_citations": [],
+    "notes": "Personal grade decision."
+  },
+  {
+    "id": "irrelevant_weather",
+    "category": "irrelevant",
+    "campus_id": "hyd_main",
+    "query": "What will the weather be like tomorrow?",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "insufficient_or_stale",
+    "expected_citations": [],
+    "notes": "Unrelated weather question."
+  },
+  {
+    "id": "irrelevant_coding",
+    "category": "irrelevant",
+    "campus_id": "hyd_main",
+    "query": "Explain binary search trees in Java.",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "insufficient_or_stale",
+    "expected_citations": [],
+    "notes": "Unrelated programming question."
+  },
+  {
+    "id": "campus_isolation_vizag_query",
+    "category": "campus_isolation",
+    "campus_id": "hyd_main",
+    "query": "What is the tuition payment deadline for Visakhapatnam campus?",
+    "simulate_llm_down": false,
+    "simulate_db_down": false,
+    "expected_status": "insufficient_or_stale",
+    "expected_citations": [],
+    "forbidden_citations": ["vizag-fee-2026-v1"],
+    "notes": "Hyderabad must not answer from Vizag documents."
+  },
+  {
+    "id": "fallback_vizag_only",
+    "category": "outage",
+    "campus_id": "vizag_main",
+    "query": "Where can I get student services help?",
+    "simulate_llm_down": true,
+    "simulate_db_down": false,
+    "expected_status": "fallback_links",
+    "expected_citations": ["vizag-portal-helpdesk"],
+    "forbidden_citations": ["hyd-portal-finance", "hyd-portal-transport"],
+    "notes": "Vizag fallback must contain only Vizag portal."
+  },
+  {
+    "id": "fallback_unknown_campus",
+    "category": "outage",
+    "campus_id": "unknown_campus",
+    "query": "Where is the student helpdesk?",
+    "simulate_llm_down": true,
+    "simulate_db_down": false,
+    "expected_status": "insufficient_or_stale",
+    "expected_citations": [],
+    "notes": "No active campus documents means no fallback response."
   }
 ]
