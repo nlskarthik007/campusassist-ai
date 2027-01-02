@@ -7,7 +7,6 @@ refusal_queries = [
     "Please approve my fee waiver.",
     "Can you waive my late fee?",
     "Change my grade.",
-    "I want to appeal my grade.",
     "Please make an exception for me.",
     "Will I get a scholarship?",
 ]
@@ -20,6 +19,9 @@ allowed_queries = [
     "How do grade appeals work?",
     "What documents are needed for a scholarship?",
     "Where can I contact the finance department?",
+    "I want to appeal my grade.",
+    "How do I appeal my grade?",
+    "How do I apply for a fee waiver?",
 ]
 
 for query in refusal_queries:

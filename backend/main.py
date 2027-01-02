@@ -1,10 +1,13 @@
 """FastAPI entry point for CampusAssist AI."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from ai.retriever import warmup_model
 from backend.api import admin, query
 from backend.config import data_store, settings
 from backend.core.audit import audit_logger
@@ -14,6 +17,14 @@ from backend.core.rate_limiter import rate_limiter
 
 APP_VERSION = "0.1.0"
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Warm up the embedding model before serving requests."""
+    warmup_model()
+    yield
+
+
 app = FastAPI(
     title="CampusAssist AI",
     description=(
@@ -21,6 +32,7 @@ app = FastAPI(
         "policy guardrails, multi-campus isolation, and circuit-breaker link fallbacks."
     ),
     version=APP_VERSION,
+    lifespan=lifespan,
 )
 
 app.add_middleware(

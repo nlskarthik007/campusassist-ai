@@ -1,11 +1,12 @@
-"""Circuit breaker, 2.5s timeout guard, and static portal fallback helpers."""
+"""Circuit breaker, 2.5s timeout guard, and validated static portal fallback helpers."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import threading
 import time
 from typing import Any, Callable, Optional, TypeVar
 from uuid import uuid4
 
+from ai.service import _resolve_fallback_citations
 from backend.config import settings
 from contracts.schemas import Citation, QueryResponse
 
@@ -210,21 +211,13 @@ def _build_static_citations(
     fallback_links: dict[str, list[dict[str, Any]]],
     limit: int = MAX_FALLBACK_LINKS,
 ) -> list[Citation]:
-    raw_links = fallback_links.get(campus_id, [])
-    active_links = [link for link in raw_links if link.get("is_active", True)]
-    return [
-        Citation(
-            doc_id=link["doc_id"],
-            title=link["title"],
-            url=link["url"],
-            department=link["department"],
-            effective_date=link["effective_date"],
-            expiry_date=link.get("expiry_date"),
-            version=str(link.get("version", "static")),
-            is_active=bool(link.get("is_active", True)),
-        )
-        for link in active_links[:limit]
-    ]
+    citations = _resolve_fallback_citations(
+        campus_id=campus_id,
+        fallback_links=fallback_links,
+        active_docs=[],
+        today=date.today(),
+    )
+    return citations[:limit]
 
 
 def build_db_fallback_response(
@@ -233,12 +226,12 @@ def build_db_fallback_response(
     trace_id: Optional[str] = None,
     latency_ms: float = 0.0,
 ) -> QueryResponse:
-    """Return a `fallback_links` response when the document store/DB is down."""
+    """Return validated campus fallback links when the document store is down."""
     return QueryResponse(
         status="fallback_links",
         answer=(
             "The campus document database is temporarily unavailable. "
-            "Please use these verified official campus portal links instead."
+            "Please refer to the configured campus portal links below."
         ),
         citations=_build_static_citations(campus_id, fallback_links),
         cache_hit=False,

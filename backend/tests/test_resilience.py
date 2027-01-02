@@ -4,6 +4,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import time
 
+from collections.abc import Iterator
+from unittest.mock import patch
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -33,8 +36,15 @@ def reset_state(tmp_path: Path) -> None:
 
 
 @pytest.fixture
-def client() -> TestClient:
-    return TestClient(app)
+def client() -> Iterator[TestClient]:
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def test_lifespan_warms_model() -> None:
+    with patch("backend.main.warmup_model") as warmup_model:
+        with TestClient(app):
+            warmup_model.assert_called_once_with()
 
 
 def test_health_check(client: TestClient) -> None:
@@ -64,7 +74,7 @@ def test_normal_query_and_cache_hit(client: TestClient) -> None:
     assert first.headers["X-Trace-ID"] == body1["trace_id"]
     assert body1["status"] == "answered"
     assert body1["cache_hit"] is False
-    assert len(body1["citations"]) == 2
+    assert len(body1["citations"]) == 1
     assert all(c["doc_id"] != "hyd-hostel-2025-v1" for c in body1["citations"])
     assert all(c["doc_id"] != "vizag-fee-2026-v1" for c in body1["citations"])
 

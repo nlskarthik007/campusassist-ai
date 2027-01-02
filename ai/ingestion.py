@@ -6,6 +6,9 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Optional
 
+DEFAULT_CHUNK_SIZE = 180
+DEFAULT_CHUNK_OVERLAP = 30
+
 
 def load_json_file(path: str | Path) -> Any:
     """Load JSON data from disk."""
@@ -101,3 +104,60 @@ def prepare_documents(
     )
 
     return resolve_superseded_docs(valid_docs)
+
+
+def chunk_documents(
+    docs: list[dict[str, Any]],
+    chunk_size: int = DEFAULT_CHUNK_SIZE,
+    chunk_overlap: int = DEFAULT_CHUNK_OVERLAP,
+) -> list[dict[str, Any]]:
+    """Split document content into searchable chunks with source metadata."""
+    if chunk_size <= 0:
+        raise ValueError("chunk_size must be greater than zero")
+    if chunk_overlap < 0 or chunk_overlap >= chunk_size:
+        raise ValueError("chunk_overlap must be between zero and chunk_size - 1")
+
+    chunks = []
+    step = chunk_size - chunk_overlap
+
+    for doc in docs:
+        raw_content = doc.get("content", "")
+        if not isinstance(raw_content, str):
+            raise ValueError(
+                f"Document {doc.get('doc_id', '<unknown>')} content must be a string"
+            )
+
+        words = raw_content.split()
+        chunk_starts = range(0, max(len(words), 1), step)
+
+        for chunk_index, start in enumerate(chunk_starts):
+            content = " ".join(words[start:start + chunk_size])
+            chunk = {
+                **doc,
+                "content": content,
+                "chunk_id": f"{doc['doc_id']}::chunk-{chunk_index}",
+                "chunk_index": chunk_index,
+            }
+            chunks.append(chunk)
+
+    return chunks
+
+
+def prepare_document_chunks(
+    docs: list[dict[str, Any]],
+    campus_id: str,
+    today: Optional[date] = None,
+    chunk_size: int = DEFAULT_CHUNK_SIZE,
+    chunk_overlap: int = DEFAULT_CHUNK_OVERLAP,
+) -> list[dict[str, Any]]:
+    """Filter documents for a campus before splitting them into chunks."""
+    active_docs = prepare_documents(
+        docs=docs,
+        campus_id=campus_id,
+        today=today,
+    )
+    return chunk_documents(
+        docs=active_docs,
+        chunk_size=chunk_size,
+        chunk_overlap=chunk_overlap,
+    )

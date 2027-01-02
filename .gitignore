@@ -6,3 +6,6 @@ node_modules/
 dist/
 .pytest_cache/
 backend/runtime/
+
+# Vite cache
+.vite/
