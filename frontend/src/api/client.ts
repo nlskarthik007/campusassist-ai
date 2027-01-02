@@ -151,19 +151,26 @@ export class ApiClient {
 
     const raw = (await res.json()) as {
       doc: CampusDocument;
-      cache_cleared?: boolean;
+      cache_cleared?: boolean | number;
       cache_invalidated_count?: number;
       campus_cache_version?: number;
       trace_id: string;
     };
 
-    const hasExplicitCacheCleared = typeof raw.cache_cleared === "boolean";
+    const hasBoolCacheCleared = typeof raw.cache_cleared === "boolean";
+    const hasNumCacheCleared =
+      typeof raw.cache_cleared === "number" &&
+      Number.isFinite(raw.cache_cleared) &&
+      raw.cache_cleared >= 0;
+    const hasExplicitCacheCleared = hasBoolCacheCleared || hasNumCacheCleared;
     const invalidatedCount =
       typeof raw.cache_invalidated_count === "number" &&
       Number.isFinite(raw.cache_invalidated_count) &&
       raw.cache_invalidated_count >= 0
         ? raw.cache_invalidated_count
-        : null;
+        : hasNumCacheCleared
+          ? (raw.cache_cleared as number)
+          : null;
     let cacheVersion: number | null = null;
     if (
       typeof raw.campus_cache_version === "number" &&
@@ -174,11 +181,13 @@ export class ApiClient {
 
     return {
       doc: raw.doc,
-      cache_cleared: hasExplicitCacheCleared
+      cache_cleared: hasBoolCacheCleared
         ? raw.cache_cleared === true
-        : invalidatedCount === null
-          ? null
-          : invalidatedCount > 0,
+        : hasNumCacheCleared
+          ? (raw.cache_cleared as number) > 0
+          : invalidatedCount === null
+            ? null
+            : invalidatedCount > 0,
       cache_invalidated_count: invalidatedCount,
       campus_cache_version: cacheVersion,
       trace_id: raw.trace_id,
