@@ -47,35 +47,34 @@ def run_burst(total_requests: int = 500, workers: int = 25) -> None:
         audit_logger.reconfigure_path(Path(tmpdir) / "load_audit.jsonl")
         audit_logger.clear()
 
-        client = TestClient(app)
+        with TestClient(app) as client:
+            # Warm hot queries once (optional baseline)
+            def _request(i: int) -> tuple[int, bool, float, str]:
+                # ~80% recurring hot topics, ~20% unique long-tail queries
+                if i % 5 == 0:
+                    query = f"What is the tuition fee deadline for roll batch {i}?"
+                else:
+                    query = HOT_QUERIES[i % len(HOT_QUERIES)]
+                campus_id = "hyd_main" if i % 10 != 0 else "vizag_main"
+                simulate_llm_down = (i % 50 == 49)
 
-        # Warm hot queries once (optional baseline)
-        def _request(i: int) -> tuple[int, bool, float, str]:
-            # ~80% recurring hot topics, ~20% unique long-tail queries
-            if i % 5 == 0:
-                query = f"What is the tuition fee deadline for roll batch {i}?"
-            else:
-                query = HOT_QUERIES[i % len(HOT_QUERIES)]
-            campus_id = "hyd_main" if i % 10 != 0 else "vizag_main"
-            simulate_llm_down = (i % 50 == 49)
+                start = time.perf_counter()
+                resp = client.post(
+                    "/api/v1/query",
+                    json={
+                        "campus_id": campus_id,
+                        "query": query,
+                        "simulate_llm_down": simulate_llm_down,
+                    },
+                )
+                elapsed_ms = (time.perf_counter() - start) * 1000.0
+                body = resp.json()
+                return resp.status_code, bool(body.get("cache_hit", False)), elapsed_ms, str(body.get("status"))
 
-            start = time.perf_counter()
-            resp = client.post(
-                "/api/v1/query",
-                json={
-                    "campus_id": campus_id,
-                    "query": query,
-                    "simulate_llm_down": simulate_llm_down,
-                },
-            )
-            elapsed_ms = (time.perf_counter() - start) * 1000.0
-            body = resp.json()
-            return resp.status_code, bool(body.get("cache_hit", False)), elapsed_ms, str(body.get("status"))
-
-        wall_start = time.perf_counter()
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            results = list(pool.map(_request, range(total_requests)))
-        wall_seconds = time.perf_counter() - wall_start
+            wall_start = time.perf_counter()
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                results = list(pool.map(_request, range(total_requests)))
+            wall_seconds = time.perf_counter() - wall_start
 
         errors = sum(1 for code, _, _, _ in results if code != 200)
         cached_ms = [ms for code, hit, ms, _ in results if code == 200 and hit]
