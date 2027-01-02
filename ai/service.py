@@ -8,9 +8,13 @@ from uuid import uuid4
 
 from contracts.schemas import Citation, QueryResponse
 
-from .generator import generate_grounded_answer, to_citation
-from .guardrails import check_policy_guardrail
-from .ingestion import _parse_date, prepare_documents
+from .generator import (
+    extract_cited_source_ids,
+    generate_grounded_answer,
+    to_citation,
+)
+from .guardrails import check_policy_guardrail, classify_policy_request
+from .ingestion import _parse_date, chunk_documents, prepare_documents
 from .retriever import (
     retrieve_semantic_with_scores,
     retrieve_top_docs,
@@ -130,6 +134,57 @@ def _resolve_fallback_citations(
     return valid_citations
 
 
+def _resolve_policy_contact_link(
+    campus_id: str,
+    query: str,
+    fallback_links: Any,
+    today: Optional[date] = None,
+) -> Optional[tuple[str, str]]:
+    """Select a configured, validated contact link for a policy refusal."""
+    category = classify_policy_request(query)
+    preferred_department = (
+        "Finance & Accounts"
+        if category == "fee_decision"
+        else "Student Affairs"
+    )
+    contacts = _resolve_fallback_citations(
+        campus_id=campus_id,
+        fallback_links=fallback_links,
+        active_docs=[],
+        today=today,
+    )
+
+    preferred_contact = next(
+        (
+            contact
+            for contact in contacts
+            if contact.department == preferred_department
+        ),
+        None,
+    )
+    if preferred_contact is not None:
+        label = (
+            "Finance & Accounts"
+            if preferred_department == "Finance & Accounts"
+            else "Student Affairs Helpdesk"
+        )
+        return label, preferred_contact.url
+
+    if preferred_department != "Student Affairs":
+        helpdesk = next(
+            (
+                contact
+                for contact in contacts
+                if contact.department == "Student Affairs"
+            ),
+            None,
+        )
+        if helpdesk is not None:
+            return "Student Affairs Helpdesk", helpdesk.url
+
+    return None
+
+
 def answer_query(
     campus_id: str,
     query: str,
@@ -159,13 +214,28 @@ def answer_query(
 
     # Step 2: Check policy guardrails.
     if check_policy_guardrail(query):
-        return QueryResponse(
-            status="refused_policy",
-            answer=(
+        contact_link = _resolve_policy_contact_link(
+            campus_id=campus_id,
+            query=query,
+            fallback_links=fallback_links,
+            today=today,
+        )
+        if contact_link is not None:
+            refusal_answer = (
+                "I cannot evaluate individual eligibility, approve requests, waive fees, "
+                "change grades, or decide disciplinary appeals. Please contact "
+                f"[{contact_link[0]}]({contact_link[1]}) for an official decision."
+            )
+        else:
+            refusal_answer = (
                 "I cannot evaluate individual eligibility, approve requests, waive fees, "
                 "change grades, or decide disciplinary appeals. Please contact the relevant "
-                "campus department directly for an official decision."
-            ),
+                "department through your campus's official channels; no verified contact "
+                "URL is configured."
+            )
+        return QueryResponse(
+            status="refused_policy",
+            answer=refusal_answer,
             citations=[],
             cache_hit=False,
             latency_ms=0.0,
@@ -213,11 +283,13 @@ def answer_query(
             trace_id=trace_id,
         )
 
+    document_chunks = chunk_documents(active_docs)
+
     # Step 4: Check whether the question is relevant to available documents.
     relevance_results = retrieve_semantic_with_scores(
         query=query,
-        docs=active_docs,
-        top_k=len(active_docs),
+        docs=document_chunks,
+        top_k=len(document_chunks),
     )
 
     if not relevance_results or relevance_results[0][1] < 0.42:
@@ -237,7 +309,7 @@ def answer_query(
     # Step 5: Retrieve documents using hybrid search.
     top_docs = retrieve_top_docs(
         query=query,
-        docs=active_docs,
+        docs=document_chunks,
         top_k=2,
         semantic_results=relevance_results,
     )
@@ -256,12 +328,20 @@ def answer_query(
         )
 
     # Step 6: Use the primary retrieved document as the citation.
-    primary_doc = top_docs[0]
+    answer = generate_grounded_answer(query=query, docs=top_docs)
+    cited_source_ids = set(extract_cited_source_ids(answer))
+    source_citations = [
+        to_citation(doc)
+        for doc in top_docs
+        if doc.get("doc_id") in cited_source_ids
+    ]
+    if not source_citations:
+        source_citations = [to_citation(top_docs[0])]
 
     return QueryResponse(
         status="answered",
-        answer=generate_grounded_answer(query=query, docs=top_docs),
-        citations=[to_citation(primary_doc)],
+        answer=answer,
+        citations=source_citations,
         cache_hit=False,
         latency_ms=0.0,
         trace_id=trace_id,

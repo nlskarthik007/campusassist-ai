@@ -277,7 +277,9 @@ def retrieve_top_docs(
     Combine BM25 and semantic rankings using
     Reciprocal Rank Fusion (RRF).
 
-    Reuse precomputed semantic results when supplied.
+    Reuse precomputed semantic results when supplied. The input documents
+    should already be scoped to one campus and may contain metadata-preserving
+    chunks of the same source document.
     """
 
     if not docs or top_k <= 0:
@@ -303,11 +305,16 @@ def retrieve_top_docs(
     combined_scores = {}
 
     for ranking in (bm25_results, semantic_ranked_docs):
-        for rank, doc in enumerate(ranking, start=1):
+        seen_doc_ids = set()
+
+        for doc in ranking:
             doc_id = doc.get("doc_id")
 
-            if doc_id is None:
+            if doc_id is None or doc_id in seen_doc_ids:
                 continue
+
+            seen_doc_ids.add(doc_id)
+            rank = len(seen_doc_ids)
 
             if doc_id not in combined_scores:
                 combined_scores[doc_id] = {
